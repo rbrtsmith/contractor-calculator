@@ -120,4 +120,72 @@ describe("computeInsideIR35", () => {
       result.grossSalary - result.incomeTax - result.employeeNI,
     );
   });
+
+  it("umbrella margin reduces gross salary", () => {
+    const without = computeInsideIR35({
+      numberOfDaysWorked: 230,
+      dailyRate: p(600),
+      expenses: 0,
+      pensionContributions: 0,
+      umbrellaMargin: 0,
+      taxes,
+    });
+    const with_ = computeInsideIR35({
+      numberOfDaysWorked: 230,
+      dailyRate: p(600),
+      expenses: 0,
+      pensionContributions: 0,
+      umbrellaMargin: p(1500),
+      taxes,
+    });
+
+    expect(with_.grossSalary).toBeLessThan(without.grossSalary);
+    expect(with_.umbrellaMargin).toBe(p(1500));
+  });
+
+  it("apprenticeship levy is 0.5% of gross salary", () => {
+    const result = computeInsideIR35({
+      numberOfDaysWorked: 230,
+      dailyRate: p(600),
+      expenses: 0,
+      pensionContributions: 0,
+      umbrellaMargin: 0,
+      taxes,
+    });
+
+    expect(result.apprenticeshipLevy).toBeCloseTo(result.grossSalary * 0.005);
+  });
+
+  it("grossContractValue equals grossSalary + employerNI + apprenticeshipLevy + expenses + pension + umbrellaMargin", () => {
+    const result = computeInsideIR35({
+      numberOfDaysWorked: 230,
+      dailyRate: p(600),
+      expenses: p(1200),
+      pensionContributions: p(5000),
+      umbrellaMargin: p(1500),
+      taxes,
+    });
+
+    expect(result.grossContractValue).toBeCloseTo(
+      result.grossSalary +
+        result.employerNI +
+        result.apprenticeshipLevy +
+        p(1200) +
+        p(5000) +
+        p(1500),
+    );
+  });
+
+  it("zero umbrella margin is backward compatible — existing callers without the param still work", () => {
+    const result = computeInsideIR35({
+      numberOfDaysWorked: 100,
+      dailyRate: p(250),
+      expenses: 0,
+      pensionContributions: 0,
+      taxes,
+    });
+
+    expect(result.apprenticeshipLevy).toBeCloseTo(result.grossSalary * 0.005);
+    expect(result.umbrellaMargin).toBe(0);
+  });
 });

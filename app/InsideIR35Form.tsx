@@ -34,6 +34,7 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
     dailyRate: "600.00",
     expenses: "1200.00",
     pensionContributions: "0.00",
+    umbrellaMargin: "0.00",
     taxYear: TAX_YEARS[TAX_YEARS.length - 1],
   });
 
@@ -44,6 +45,7 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
     dailyRate,
     expenses,
     pensionContributions,
+    umbrellaMargin,
     taxYear,
   } = values;
 
@@ -58,6 +60,7 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
     dailyRate: convertToPence(dailyRate),
     expenses: convertToPence(expenses),
     pensionContributions: convertToPence(pensionContributions),
+    umbrellaMargin: convertToPence(umbrellaMargin),
     taxes,
   });
 
@@ -290,6 +293,24 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
             }
           />
         </ExpandableContent>
+        <ExpandableContent title="Umbrella company">
+          <TextInput
+            label="Annual umbrella margin"
+            prepend="£"
+            step="0.01"
+            type="number"
+            min={0}
+            name="umbrellaMargin"
+            value={umbrellaMargin}
+            onChange={handleChange}
+            tooltip={
+              <Tooltip
+                triggerLabel="Annual umbrella margin information"
+                content="The fee your umbrella company keeps for running your payroll, usually quoted per week or per month. Enter the total for the year. It is taken from your assignment income before your PAYE salary is calculated."
+              />
+            }
+          />
+        </ExpandableContent>
 
         <div className="mt-8">
           <h2 className="text-2xl font-extrabold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-green-400 to-blue-500">
@@ -333,6 +354,19 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
                 }
               />
             )}
+            {result.umbrellaMargin > 0 && (
+              <Row
+                label="Umbrella margin"
+                value={`− ${currencyFormat(result.umbrellaMargin)}`}
+                muted
+                tooltip={
+                  <Tooltip
+                    triggerLabel="Umbrella margin information"
+                    content="The umbrella company's fee, deducted from your gross contract value before employer costs and PAYE are calculated."
+                  />
+                }
+              />
+            )}
             <Row
               label="Employer NI"
               value={`− ${currencyFormat(result.employerNI)}`}
@@ -361,13 +395,24 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
               }
             />
             <Row
+              label="Apprenticeship levy"
+              value={`− ${currencyFormat(result.apprenticeshipLevy)}`}
+              muted
+              tooltip={
+                <Tooltip
+                  triggerLabel="Apprenticeship levy information"
+                  content="An employment cost of 0.5% of your gross PAYE salary. Like employer NI, it is normally passed on to you and deducted from your gross contract value before your salary is calculated."
+                />
+              }
+            />
+            <Row
               label="Gross PAYE salary"
               value={currencyFormat(result.grossSalary)}
               bold
               tooltip={
                 <Tooltip
                   triggerLabel="Gross PAYE salary information"
-                  content="Your gross contract value minus allowable expenses, pension contributions, and employer NI. This is the deemed employment income on which income tax and employee NI are calculated."
+                  content="Your gross contract value minus allowable expenses, pension contributions, any umbrella margin, employer NI, and the apprenticeship levy. This is the deemed employment income on which income tax and employee NI are calculated."
                 />
               }
             />

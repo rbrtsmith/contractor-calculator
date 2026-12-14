@@ -4,18 +4,21 @@ const INCOME_TAX_BASIC_RATE = 0.2;
 const INCOME_TAX_HIGHER_RATE = 0.4;
 const INCOME_TAX_ADDITIONAL_RATE = 0.45;
 const EMPLOYEE_NI_SECONDARY_RATE = 0.02;
+const APPRENTICESHIP_LEVY_RATE = 0.005;
 
 export const computeInsideIR35 = ({
   numberOfDaysWorked,
   dailyRate,
   expenses,
   pensionContributions,
+  umbrellaMargin = 0,
   taxes,
 }: {
   numberOfDaysWorked: number;
   dailyRate: number;
   expenses: number;
   pensionContributions: number;
+  umbrellaMargin?: number;
   taxes: Taxes;
 }) => {
   const {
@@ -35,19 +38,27 @@ export const computeInsideIR35 = ({
 
   const grossContractValue = numberOfDaysWorked * dailyRate;
   const netAfterDeductions =
-    grossContractValue - expenses - pensionContributions;
+    grossContractValue - expenses - pensionContributions - umbrellaMargin;
 
+  // grossSalary + employerNI + apprenticeshipLevy = netAfterDeductions
+  // employerNI = employerNIRate * (grossSalary - threshold)  [above threshold]
+  // apprenticeshipLevy = APPRENTICESHIP_LEVY_RATE * grossSalary
+  // => grossSalary = (netAfterDeductions + employerNIRate * threshold) / (1 + employerNIRate + APPRENTICESHIP_LEVY_RATE)
   const tentativeGrossSalary =
     (netAfterDeductions +
       employerNIRate * EMPLOYER_NI_SECONDARY_THRESHOLD_PENCE) /
-    (1 + employerNIRate);
+    (1 + employerNIRate + APPRENTICESHIP_LEVY_RATE);
 
   const grossSalary =
     tentativeGrossSalary > EMPLOYER_NI_SECONDARY_THRESHOLD_PENCE
       ? tentativeGrossSalary
-      : netAfterDeductions;
+      : netAfterDeductions / (1 + APPRENTICESHIP_LEVY_RATE);
 
-  const employerNI = Math.max(0, netAfterDeductions - grossSalary);
+  const apprenticeshipLevy = grossSalary * APPRENTICESHIP_LEVY_RATE;
+  const employerNI = Math.max(
+    0,
+    netAfterDeductions - grossSalary - apprenticeshipLevy,
+  );
 
   const amountOver100k =
     grossSalary - MAXIMUM_FULL_PERSONAL_ALLOWANCE_THRESHOLD_PENCE;
@@ -93,6 +104,8 @@ export const computeInsideIR35 = ({
 
   return {
     grossContractValue,
+    umbrellaMargin,
+    apprenticeshipLevy,
     employerNI,
     grossSalary,
     incomeTax,
