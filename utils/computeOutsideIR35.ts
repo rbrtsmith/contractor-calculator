@@ -43,6 +43,43 @@ const getCorporationTaxDue = ({
   return profit * (taxes.CORPORATION_TAX_PERCENTAGE / 100);
 };
 
+const getPersonalAllowance = (totalIncomePence: number, taxes: Taxes): number =>
+  Math.max(
+    0,
+    taxes.TAX_FREE_PERSONAL_ALLOWANCE_PENCE -
+      Math.max(
+        0,
+        totalIncomePence - taxes.MAXIMUM_FULL_PERSONAL_ALLOWANCE_THRESHOLD_PENCE,
+      ) /
+        2,
+  );
+
+const getEmploymentIncomeTax = ({
+  employmentIncomePence,
+  personalAllowancePence,
+  taxes,
+}: {
+  employmentIncomePence: number;
+  personalAllowancePence: number;
+  taxes: Taxes;
+}): number => {
+  const taxable = Math.max(0, employmentIncomePence - personalAllowancePence);
+  const additionalThresholdAboveAllowance =
+    taxes.ADDITIONAL_DIVIDEND_TAX_THRESHOLD_PENCE - personalAllowancePence;
+  const inBasic = Math.min(taxable, taxes.HIGHER_DIVIDEND_TAX_THRESHOLD_PENCE);
+  const inHigher = Math.max(
+    0,
+    Math.min(taxable, additionalThresholdAboveAllowance) -
+      taxes.HIGHER_DIVIDEND_TAX_THRESHOLD_PENCE,
+  );
+  const inAdditional = Math.max(0, taxable - additionalThresholdAboveAllowance);
+  return (
+    inBasic * INCOME_TAX_BASIC_RATE +
+    inHigher * INCOME_TAX_HIGHER_RATE +
+    inAdditional * INCOME_TAX_ADDITIONAL_RATE
+  );
+};
+
 export const computeOutsideIR35 = ({
   numberOfDaysWorked,
   dailyRate,
@@ -109,15 +146,16 @@ export const computeOutsideIR35 = ({
       taxes,
     });
 
-    const effectivePersonalAllowancePence = Math.max(
-      0,
-      TAX_FREE_PERSONAL_ALLOWANCE_PENCE -
-        Math.max(
-          0,
-          totalIncomePence - MAXIMUM_FULL_PERSONAL_ALLOWANCE_THRESHOLD_PENCE,
-        ) /
-          2,
+    const effectivePersonalAllowancePence = getPersonalAllowance(
+      totalIncomePence,
+      taxes,
     );
+
+    const salaryIncomeTax = getEmploymentIncomeTax({
+      employmentIncomePence: salaryDrawdown,
+      personalAllowancePence: effectivePersonalAllowancePence,
+      taxes,
+    });
 
     const maxTaxEfficientDividendPence = Math.min(
       Math.max(0, higherRateThreshold - salaryDrawdown),
@@ -126,28 +164,15 @@ export const computeOutsideIR35 = ({
 
     const p11dPence = directorEVP11dPence[i] ?? 0;
     const bikValue = p11dPence * (EV_BIK_RATE_PERCENTAGE / 100);
-    const bikStart = totalIncomePence;
-    const bikEnd = totalIncomePence + bikValue;
-
-    const bikInBasic = Math.max(
-      0,
-      Math.min(bikEnd, higherRateThreshold) -
-        Math.max(bikStart, TAX_FREE_PERSONAL_ALLOWANCE_PENCE),
-    );
-    const bikInHigher = Math.max(
-      0,
-      Math.min(bikEnd, ADDITIONAL_DIVIDEND_TAX_THRESHOLD_PENCE) -
-        Math.max(bikStart, higherRateThreshold),
-    );
-    const bikInAdditional = Math.max(
-      0,
-      bikEnd - Math.max(bikStart, ADDITIONAL_DIVIDEND_TAX_THRESHOLD_PENCE),
-    );
-
     const incomeTaxOnBik =
-      bikInBasic * INCOME_TAX_BASIC_RATE +
-      bikInHigher * INCOME_TAX_HIGHER_RATE +
-      bikInAdditional * INCOME_TAX_ADDITIONAL_RATE;
+      getEmploymentIncomeTax({
+        employmentIncomePence: salaryDrawdown + bikValue,
+        personalAllowancePence: getPersonalAllowance(
+          totalIncomePence + bikValue,
+          taxes,
+        ),
+        taxes,
+      }) - salaryIncomeTax;
 
     const bik = {
       p11dPence,
@@ -158,7 +183,6 @@ export const computeOutsideIR35 = ({
 
     const dividendTaxAdjustment = (() => {
       if (bik.bikValue === 0) return 0;
-      if (totalIncomePence + bik.bikValue <= higherRateThreshold) return 0;
       const withBiK = getDividendTaxes({
         dividendDrawdown,
         salaryDrawdown,
@@ -173,33 +197,6 @@ export const computeOutsideIR35 = ({
       incomePence: totalIncomePence,
       taxes,
     });
-
-    // taxableSalary = salary above the effective personal allowance
-    const taxableSalary = Math.max(
-      0,
-      salaryDrawdown - effectivePersonalAllowancePence,
-    );
-    // Basic band width is HIGHER_DIVIDEND_TAX_THRESHOLD_PENCE (e.g. £37,700).
-    // Additional threshold above allowance = where 45% kicks in relative to taxable income.
-    const additionalThresholdAboveAllowance =
-      ADDITIONAL_DIVIDEND_TAX_THRESHOLD_PENCE - effectivePersonalAllowancePence;
-    const salaryInBasic = Math.max(
-      0,
-      Math.min(taxableSalary, HIGHER_DIVIDEND_TAX_THRESHOLD_PENCE),
-    );
-    const salaryInHigher = Math.max(
-      0,
-      Math.min(taxableSalary, additionalThresholdAboveAllowance) -
-        HIGHER_DIVIDEND_TAX_THRESHOLD_PENCE,
-    );
-    const salaryInAdditional = Math.max(
-      0,
-      taxableSalary - additionalThresholdAboveAllowance,
-    );
-    const salaryIncomeTax =
-      salaryInBasic * INCOME_TAX_BASIC_RATE +
-      salaryInHigher * INCOME_TAX_HIGHER_RATE +
-      salaryInAdditional * INCOME_TAX_ADDITIONAL_RATE;
 
     const afterTaxPay =
       dividendDrawdown +

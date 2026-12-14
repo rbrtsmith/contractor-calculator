@@ -522,8 +522,9 @@ test("outside IR35: corporation tax marginal relief boundary — 130 days at £5
 });
 
 // 200 days × £500 = £100,000 gross revenue. Dividends £20,000. P11D £20,000 → BiK value £800 (4%).
-// Total income (£12,564 + £20,000 + £800 = £33,364) stays below the £50,270 higher rate threshold —
-// income tax on BiK at basic rate only, no dividend tax adjustment.
+// BiK is employment income, so it stacks on the £12,564 salary: £6 uses the rest of the personal
+// allowance and £794 is taxed at basic rate (£158.80). The £6 of dividends that lose allowance
+// cover are taxed at 10.75% (£0.65).
 test("outside IR35: EV BiK within basic rate band — 200 days at £500/day, £20,000 dividends, £20,000 P11D in 2026/27", async () => {
   const user = userEvent.setup();
   render(<Home />);
@@ -547,21 +548,21 @@ test("outside IR35: EV BiK within basic rate band — 200 days at £500/day, £2
   ).toHaveTextContent("£800.00");
   expect(
     screen.getByRole("definition", { name: /income tax on bik/i }),
-  ).toHaveTextContent("£160.00");
+  ).toHaveTextContent("£158.80");
   expect(
     screen.getByRole("definition", { name: /class 1a ni/i }),
   ).toHaveTextContent("£120.00");
 
   expect(
     within(screen.getByRole("region", { name: "Net pay" })).getByText(
-      "£30,308.40",
+      "£30,308.95",
     ),
   ).toBeInTheDocument();
 });
 
 // 200 days × £500 = £100,000 gross revenue. Dividends £20,000. P11D £1,000,000 → BiK value £40,000 (4%).
-// BiK spans from salary (£12,564) across both basic and higher rate bands.
-// Total income + BiK exceeds £50,270 so dividends are pushed into the higher rate band,
+// BiK stacks on salary (£12,564): £6 personal allowance, £37,700 at 20%, £2,294 at 40% = £8,457.60.
+// Salary + BiK already exceeds £50,270 so all taxable dividends are pushed into the higher rate band,
 // triggering an additional dividend tax adjustment.
 test("outside IR35: EV BiK spanning higher rate with dividend tax adjustment — 200 days at £500/day, £20,000 dividends, £1,000,000 P11D in 2026/27", async () => {
   const user = userEvent.setup();
@@ -586,7 +587,7 @@ test("outside IR35: EV BiK spanning higher rate with dividend tax adjustment —
   ).toHaveTextContent("£40,000.00");
   expect(
     screen.getByRole("definition", { name: /income tax on bik/i }),
-  ).toHaveTextContent("£12,458.80");
+  ).toHaveTextContent("£8,457.60");
   expect(
     screen.getByRole("definition", { name: /additional dividend tax/i }),
   ).toHaveTextContent("£4,875.65");
@@ -596,7 +597,7 @@ test("outside IR35: EV BiK spanning higher rate with dividend tax adjustment —
 
   expect(
     within(screen.getByRole("region", { name: "Net pay" })).getByText(
-      "£13,133.95",
+      "£17,135.15",
     ),
   ).toBeInTheDocument();
 });
@@ -920,7 +921,7 @@ test("outside IR35: two directors — one with EV BiK, one without — 200 days 
   ).toHaveTextContent("£2,000.00");
   expect(
     screen.getByRole("definition", { name: /income tax on bik/i }),
-  ).toHaveTextContent("£400.00");
+  ).toHaveTextContent("£398.80");
   expect(
     screen.getByRole("definition", { name: /class 1a ni/i }),
   ).toHaveTextContent("£300.00");
@@ -928,7 +929,7 @@ test("outside IR35: two directors — one with EV BiK, one without — 200 days 
   expect(
     within(
       screen.getByRole("region", { name: "Director 1 net pay" }),
-    ).getByText("£30,068.40"),
+    ).getByText("£30,068.95"),
   ).toBeInTheDocument();
   expect(
     within(
@@ -937,14 +938,15 @@ test("outside IR35: two directors — one with EV BiK, one without — 200 days 
   ).toBeInTheDocument();
   expect(
     within(screen.getByRole("region", { name: "Combined net pay" })).getByText(
-      "£60,536.79",
+      "£60,537.35",
     ),
   ).toBeInTheDocument();
 });
 
 // 200 days × £500 = £100,000 gross revenue. Dividends £25,000. P11D £3,000,000 → BiK value £120,000 (4%).
 // BiK spans across all three income tax bands (basic, higher, additional above £125,140).
-// The income tax on BiK alone (£47,080.00) exceeds take-home pay, producing a negative net pay figure.
+// Total income £157,564 removes the personal allowance: £37,700 at 20% + £87,440 at 40% + £7,424 at 45% = £45,856.80.
+// The income tax on BiK alone exceeds take-home pay, producing a negative net pay figure.
 test("outside IR35: EV BiK spanning into additional rate band — 200 days at £500/day, £25,000 dividends, £3,000,000 P11D in 2026/27", async () => {
   const user = userEvent.setup();
   render(<Home />);
@@ -961,7 +963,7 @@ test("outside IR35: EV BiK spanning into additional rate band — 200 days at £
   ).toHaveTextContent("£120,000.00");
   expect(
     screen.getByRole("definition", { name: /income tax on bik/i }),
-  ).toHaveTextContent("£47,080.00");
+  ).toHaveTextContent("£45,856.80");
   expect(
     screen.getByRole("definition", { name: /additional dividend tax/i }),
   ).toHaveTextContent("£7,007.65");
@@ -971,7 +973,7 @@ test("outside IR35: EV BiK spanning into additional rate band — 200 days at £
 
   expect(
     within(screen.getByRole("region", { name: "Net pay" })).getByText(
-      "£-19,156.75",
+      "£-17,933.55",
     ),
   ).toBeInTheDocument();
 });
@@ -1131,20 +1133,17 @@ test("outside IR35: per-director salary — BiK income tax uses assigned directo
     screen.getByRole("definition", { name: /bik value/i }),
   ).toHaveTextContent("£20,000.00");
 
-  // Director 2 salary £8,000 + dividends £25,000 = total income £33,000 before BiK.
-  // BiK £20,000 stacks above total income: bikStart £33,000, bikEnd £53,000.
-  // bikInBasic = min(53000, 50270) - 33000 = 17270; bikInHigher = 53000 - 50270 = 2730
-  // Income tax on BiK = £17,270 × 20% + £2,730 × 40% = £3,454 + £1,092 = £4,546
+  // BiK £20,000 stacks on Director 2's £8,000 salary: £28,000 employment income.
+  // £4,570 of BiK uses the rest of the personal allowance; £15,430 at 20% = £3,086
   expect(
     screen.getByRole("definition", { name: /income tax on bik/i }),
-  ).toHaveTextContent("£4,546.00");
+  ).toHaveTextContent("£3,086.00");
 });
 
-// Bug: salary below PA with dividends — BiK income tax was zero because bikStart only used salary,
-// not salary + dividends. Total income = £9,326 + £37,706 + BiK £3,240 = £50,272.
-// BiK stacks above salary+dividends (£47,032), spanning basic (£3,238) and higher (£2) bands.
-// Income tax on BiK = £3,238 × 20% + £2 × 40% = £648.40.
-test("outside IR35: BiK income tax accounts for dividends filling basic rate band — salary £9,326, dividends £37,706, P11D £81,000 in 2026/27", async () => {
+// Salary £9,326 + BiK £3,240 = £12,566, inside the £12,570 personal allowance, so the BiK itself
+// bears no income tax. It does use £3,240 of allowance that would otherwise cover dividends:
+// £3,238 of dividends at 10.75% + £2 at 35.75% = £348.80 additional dividend tax.
+test("outside IR35: BiK covered by unused personal allowance is charged through dividend tax instead — salary £9,326, dividends £37,706, P11D £81,000 in 2026/27", async () => {
   const user = userEvent.setup();
   render(<Home />);
   await setupOutsideIR35(user, {
@@ -1173,10 +1172,12 @@ test("outside IR35: BiK income tax accounts for dividends filling basic rate ban
     screen.getByRole("definition", { name: /bik value/i }),
   ).toHaveTextContent("£3,240.00");
 
-  // BiK stacks above salary+dividends (£47,032) — should NOT be zero
   expect(
     screen.getByRole("definition", { name: /income tax on bik/i }),
-  ).toHaveTextContent("£648.40");
+  ).toHaveTextContent("£0.00");
+  expect(
+    screen.getByRole("definition", { name: /additional dividend tax/i }),
+  ).toHaveTextContent("£348.80");
 });
 
 // Per-director salary mode: Director 1 £9,000, Director 2 £12,564.
@@ -1534,7 +1535,8 @@ test("outside IR35: salary input max equals company revenue when salary would ex
 
 // 200 days × £500 = £100,000 gross revenue. Dividends £20,000. P11D £20,000.
 // The EV BiK rate rises to 5% in 2027/28 (4% in 2026/27) → BiK value £1,000.
-// Income tax on BiK at basic rate = £200, Class 1A NI at 15% = £150.
+// BiK stacks on the £12,564 salary: £6 personal allowance, £994 at basic rate = £198.80.
+// Class 1A NI at 15% = £150.
 test("outside IR35: 2027/28 tax year applies the 5% EV BiK rate — 200 days at £500/day, £20,000 dividends, £20,000 P11D", async () => {
   const user = userEvent.setup();
   render(<Home />);
@@ -1551,7 +1553,7 @@ test("outside IR35: 2027/28 tax year applies the 5% EV BiK rate — 200 days at 
   ).toHaveTextContent("£1,000.00");
   expect(
     screen.getByRole("definition", { name: /income tax on bik/i }),
-  ).toHaveTextContent("£200.00");
+  ).toHaveTextContent("£198.80");
   expect(
     screen.getByRole("definition", { name: /class 1a ni/i }),
   ).toHaveTextContent("£150.00");

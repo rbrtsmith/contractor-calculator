@@ -467,13 +467,13 @@ export const ResultsSection = ({
                 tooltip={
                   <Tooltip
                     triggerLabel="Income tax on BiK information"
-                    content="Income tax you pay personally on the BiK value, charged at your marginal income tax rate."
+                    content="Income tax you pay personally on the BiK value. BiK counts as employment income, so it is taxed on top of your salary and ahead of your dividends."
                   />
                 }
               />
               {directorDividendTaxAdjustment[0] > 0 && (
                 <Row
-                  label="Additional dividend tax (BiK pushes into higher rate)"
+                  label="Additional dividend tax caused by BiK"
                   value={currencyFormat(directorDividendTaxAdjustment[0])}
                 />
               )}
@@ -514,13 +514,13 @@ export const ResultsSection = ({
                       tooltip={
                         <Tooltip
                           triggerLabel="Income tax on BiK information"
-                          content="Income tax you pay personally on the BiK value, charged at your marginal income tax rate."
+                          content="Income tax you pay personally on the BiK value. BiK counts as employment income, so it is taxed on top of your salary and ahead of your dividends."
                         />
                       }
                     />
                     {directorDividendTaxAdjustment[i] > 0 && (
                       /* v8 ignore next */ <Row
-                        label="Additional dividend tax (BiK pushes into higher rate)"
+                        label="Additional dividend tax caused by BiK"
                         value={currencyFormat(directorDividendTaxAdjustment[i])}
                       />
                     )}

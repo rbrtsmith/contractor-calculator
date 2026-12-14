@@ -107,8 +107,9 @@ describe("computeOutsideIR35", () => {
     expect(result.directorBiK[0].bikValue).toBe(p(50000) * (4 / 100));
   });
 
-  it("BiK within basic rate band — no dividend tax adjustment", () => {
-    // Salary £12,564 + dividends £20,000 + BiK £2,000 = £34,564 — below higher rate threshold £50,270
+  it("BiK within basic rate band — dividend tax adjustment is only the personal allowance the BiK uses up", () => {
+    // Salary £12,564 + dividends £20,000 + BiK £2,000 = £34,564 — below higher rate threshold £50,270.
+    // The BiK takes the £6 of personal allowance left after salary, so £6 of dividends pay 10.75%.
     const result = computeOutsideIR35({
       numberOfDaysWorked: 200,
       dailyRate: p(500),
@@ -122,7 +123,7 @@ describe("computeOutsideIR35", () => {
       taxes,
     });
 
-    expect(result.directorDividendTaxAdjustment[0]).toBe(0);
+    expect(result.directorDividendTaxAdjustment[0]).toBeCloseTo(64.5);
   });
 
   it("BiK crossing higher rate — dividend tax adjustment is positive", () => {
@@ -303,5 +304,97 @@ describe("computeOutsideIR35", () => {
     expect(result.maxTaxEfficientDividendPence).toBeLessThanOrEqual(
       expectedCap,
     );
+  });
+});
+
+describe("computeOutsideIR35: EV BiK is employment income taxed ahead of dividends", () => {
+  const bikScenario = ({
+    salaryPounds = 12570,
+    dividendPounds,
+    p11dPounds = 45000,
+  }: {
+    salaryPounds?: number;
+    dividendPounds: number;
+    p11dPounds?: number;
+  }) => {
+    const result = computeOutsideIR35({
+      numberOfDaysWorked: 200,
+      dailyRate: p(600),
+      directorSalariesPence: [p(salaryPounds)],
+      numberOfDirectors: 1,
+      generalExpenses: 0,
+      pensionContributions: 0,
+      dividendDrawdown: p(dividendPounds),
+      directorEVP11dPence: [p(p11dPounds)],
+      directorLoanPlans: [[]],
+      taxes,
+    });
+    return {
+      incomeTaxOnBik: result.directorBiK[0].incomeTaxOnBik,
+      dividendTaxAdjustment: result.directorDividendTaxAdjustment[0],
+    };
+  };
+
+  it("charges basic rate on the BiK when salary, dividends and BiK all fit below the higher rate threshold", () => {
+    // Salary £12,570 + dividends £35,900 + BiK £1,800 = £50,270 exactly
+    const { incomeTaxOnBik, dividendTaxAdjustment } = bikScenario({
+      dividendPounds: 35900,
+    });
+
+    expect(incomeTaxOnBik).toBeCloseTo(p(360));
+    expect(dividendTaxAdjustment).toBeCloseTo(0);
+  });
+
+  it("adds only 25p of dividend tax when income is £1 over the higher rate threshold", () => {
+    // £1 of dividends moves from 10.75% to 35.75%; the BiK itself stays at 20%
+    const { incomeTaxOnBik, dividendTaxAdjustment } = bikScenario({
+      dividendPounds: 35901,
+    });
+
+    expect(incomeTaxOnBik).toBeCloseTo(p(360));
+    expect(dividendTaxAdjustment).toBeCloseTo(p(0.25));
+  });
+
+  it("keeps the BiK at basic rate when salary plus dividends already reach the higher rate threshold", () => {
+    // Salary £12,570 + dividends £37,700 = £50,270. BiK £1,800 stacks on salary (20% = £360)
+    // and pushes £1,800 of dividends from 10.75% to 35.75% (£450).
+    const { incomeTaxOnBik, dividendTaxAdjustment } = bikScenario({
+      dividendPounds: 37700,
+    });
+
+    expect(incomeTaxOnBik).toBeCloseTo(p(360));
+    expect(dividendTaxAdjustment).toBeCloseTo(p(450));
+  });
+
+  it("costs the same once dividends are well into the higher rate band", () => {
+    const { incomeTaxOnBik, dividendTaxAdjustment } = bikScenario({
+      dividendPounds: 45000,
+    });
+
+    expect(incomeTaxOnBik).toBeCloseTo(p(360));
+    expect(dividendTaxAdjustment).toBeCloseTo(p(450));
+  });
+
+  it("charges no income tax on a BiK covered by unused personal allowance, but taxes the dividends that lose that allowance", () => {
+    // Salary £9,326 + BiK £3,240 = £12,566, inside the £12,570 personal allowance.
+    // £3,240 of dividends lose allowance cover: £3,238 at 10.75% + £2 at 35.75% = £348.80.
+    const { incomeTaxOnBik, dividendTaxAdjustment } = bikScenario({
+      salaryPounds: 9326,
+      dividendPounds: 37706,
+      p11dPounds: 81000,
+    });
+
+    expect(incomeTaxOnBik).toBeCloseTo(0);
+    expect(dividendTaxAdjustment).toBeCloseTo(p(348.8));
+  });
+
+  it("charges higher rate on the part of the BiK that takes salary plus BiK over the higher rate threshold", () => {
+    // Salary £12,570 + BiK £40,000 = £52,570: £37,700 at 20% + £2,300 at 40% = £8,460
+    const { incomeTaxOnBik } = bikScenario({
+      dividendPounds: 20000,
+      p11dPounds: 1000000,
+    });
+
+    expect(incomeTaxOnBik).toBeCloseTo(p(8460));
   });
 });
