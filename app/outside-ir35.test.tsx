@@ -1531,3 +1531,64 @@ test("outside IR35: salary input max equals company revenue when salary would ex
   });
   expect(salaryInput).toHaveAttribute("max", "5000");
 });
+
+// 200 days × £500 = £100,000 gross revenue. Dividends £20,000. P11D £20,000.
+// The EV BiK rate rises to 5% in 2027/28 (4% in 2026/27) → BiK value £1,000.
+// Income tax on BiK at basic rate = £200, Class 1A NI at 15% = £150.
+test("outside IR35: 2027/28 tax year applies the 5% EV BiK rate — 200 days at £500/day, £20,000 dividends, £20,000 P11D", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "200",
+    rate: "500",
+    dividends: "20000",
+    p11d: "20000",
+    taxYear: "2027/28",
+  });
+
+  expect(
+    screen.getByRole("definition", { name: /bik value/i }),
+  ).toHaveTextContent("£1,000.00");
+  expect(
+    screen.getByRole("definition", { name: /income tax on bik/i }),
+  ).toHaveTextContent("£200.00");
+  expect(
+    screen.getByRole("definition", { name: /class 1a ni/i }),
+  ).toHaveTextContent("£150.00");
+});
+
+// Salary £12,564 + dividends £25,000 = £37,564 total income.
+// Plan 1 threshold is £28,005 in 2027/28, repayment 9% of (£37,564 − £28,005) = £860.31.
+test("outside IR35: 2027/28 tax year applies the £28,005 Plan 1 threshold — 200 days at £500/day with £25,000 dividends", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "200",
+    rate: "500",
+    dividends: "25000",
+    studentLoanPlan: "plan1",
+    taxYear: "2027/28",
+  });
+
+  expect(screen.getByRole("definition", { name: /plan 1/i })).toHaveTextContent(
+    "£860.31",
+  );
+});
+
+// Salary £12,564 + dividends £25,000 = £37,564 total income.
+// Plan 2 threshold is £29,385 in 2027/28, repayment 9% of (£37,564 − £29,385) = £736.11.
+test("outside IR35: 2027/28 tax year applies the £29,385 Plan 2 threshold — 200 days at £500/day with £25,000 dividends", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "200",
+    rate: "500",
+    dividends: "25000",
+    studentLoanPlan: "plan2",
+    taxYear: "2027/28",
+  });
+
+  expect(screen.getByRole("definition", { name: /plan 2/i })).toHaveTextContent(
+    "£736.11",
+  );
+});
