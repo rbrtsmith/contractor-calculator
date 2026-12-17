@@ -115,9 +115,11 @@ const StatCard = ({
 
 const SectionCard = ({
   title,
+  tooltip,
   children,
 }: {
   title: string;
+  tooltip?: React.ReactNode;
   children: React.ReactNode;
 }) => (
   <section
@@ -125,8 +127,9 @@ const SectionCard = ({
     className="bg-white rounded-xl border border-slate-200 shadow-sm mb-3"
   >
     <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-100 rounded-t-xl">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+      <h3 className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
         {title}
+        {tooltip}
       </h3>
     </div>
     <dl className="px-4 py-1">{children}</dl>
@@ -210,6 +213,22 @@ export const ResultsSection = ({
   const combinedNetPay = Array.from({ length: numDirs }, (_, i) =>
     netPayPerDirector(i),
   ).reduce((sum, v) => sum + v, 0);
+
+  const selfAssessmentTaxPerDirector = Array.from(
+    { length: numDirs },
+    (_, i) =>
+      [
+        directorDividendTaxBreakdown[i].total,
+        directorBiK[i].incomeTaxOnBik,
+        directorDividendTaxAdjustment[i],
+        studentLoanRepayments[i],
+      ].reduce((sum, pence) => sum + Math.round(pence), 0),
+  );
+
+  const combinedSelfAssessmentTax = selfAssessmentTaxPerDirector.reduce(
+    (sum, v) => sum + v,
+    0,
+  );
 
   return (
     <div className="mt-8">
@@ -613,6 +632,68 @@ export const ResultsSection = ({
           }
         />
       )}
+
+      <div className="mt-3">
+        <SectionCard
+          title="Tax to set aside"
+          tooltip={
+            <Tooltip
+              triggerLabel="Tax to set aside information"
+              content={
+                <>
+                  <p>
+                    Tax that is not deducted from your payslip, so it reaches
+                    your bank account and has to be paid later through Self
+                    Assessment: dividend tax, income tax on any company car
+                    benefit, and student loan repayments.
+                  </p>
+                  <p className="mt-1">
+                    Moving this amount into savings each month covers the bill
+                    when it falls due. Income tax deducted from salary through
+                    payroll is left out. If HMRC collects your company car tax
+                    through your tax code, you need to set aside less.
+                  </p>
+                </>
+              }
+            />
+          }
+        >
+          {numDirs > 1 ? (
+            <>
+              {selfAssessmentTaxPerDirector.map((tax, i) => (
+                <Row
+                  key={i}
+                  label={`Director ${i + 1} set aside each month`}
+                  value={currencyFormat(tax / 12)}
+                />
+              ))}
+              <Row
+                label="Combined set aside each month"
+                value={currencyFormat(combinedSelfAssessmentTax / 12)}
+                bold
+              />
+              <Row
+                label="Combined Self Assessment tax for the year"
+                value={currencyFormat(combinedSelfAssessmentTax)}
+                muted
+              />
+            </>
+          ) : (
+            <>
+              <Row
+                label="Set aside each month"
+                value={currencyFormat(combinedSelfAssessmentTax / 12)}
+                bold
+              />
+              <Row
+                label="Self Assessment tax for the year"
+                value={currencyFormat(combinedSelfAssessmentTax)}
+                muted
+              />
+            </>
+          )}
+        </SectionCard>
+      </div>
     </div>
   );
 };

@@ -1618,3 +1618,156 @@ test("outside IR35: Efficient button leaves room for the EV BiK below the higher
     screen.queryByRole("definition", { name: /higher rate \(35\.75%\)/i }),
   ).toHaveTextContent("£0.00");
 });
+
+// Salary £12,564 is inside the personal allowance so nothing is deducted through payroll.
+// The only tax left to pay through Self Assessment is the £2,633.11 dividend tax: £219.43 a month.
+test("outside IR35: tax to set aside shows the Self Assessment bill and a monthly amount — 100 days at £500/day with £25,000 dividends in 2026/27", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "100",
+    rate: "500",
+    dividends: "25000",
+    taxYear: "2026/27",
+  });
+
+  const setAside = within(
+    screen.getByRole("region", { name: "Tax to set aside" }),
+  );
+  expect(
+    setAside.getByRole("definition", {
+      name: "Self Assessment tax for the year",
+    }),
+  ).toHaveTextContent("£2,633.11");
+  expect(
+    setAside.getByRole("definition", { name: "Set aside each month" }),
+  ).toHaveTextContent("£219.43");
+});
+
+// Salary £12,564, P11D £81,000 → BiK £3,240, dividends £37,754.
+// Income tax on BiK £646.80 + dividend tax £4,016.16 + extra dividend tax caused by BiK £810.65.
+test("outside IR35: tax to set aside includes BiK income tax and the extra dividend tax it causes — £81,000 P11D with £37,754 dividends in 2026/27", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "230",
+    rate: "600",
+    dividends: "37754",
+    p11d: "81000",
+    taxYear: "2026/27",
+  });
+
+  const setAside = within(
+    screen.getByRole("region", { name: "Tax to set aside" }),
+  );
+  expect(
+    setAside.getByRole("definition", {
+      name: "Self Assessment tax for the year",
+    }),
+  ).toHaveTextContent("£5,473.61");
+  expect(
+    setAside.getByRole("definition", { name: "Set aside each month" }),
+  ).toHaveTextContent("£456.13");
+});
+
+// Salary £20,000 has £1,486.00 income tax deducted through payroll before it is paid out,
+// so only the dividend tax needs setting aside: (£10,000 − £500) × 10.75% = £1,021.25.
+test("outside IR35: tax to set aside leaves out salary income tax already deducted through payroll — £20,000 salary with £10,000 dividends in 2026/27", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "200",
+    rate: "500",
+    dividends: "10000",
+    taxYear: "2026/27",
+  });
+  const salaryInput = screen.getByRole("spinbutton", {
+    name: /annual salary drawdown/i,
+  });
+  await user.clear(salaryInput);
+  await user.type(salaryInput, "20000");
+
+  const setAside = within(
+    screen.getByRole("region", { name: "Tax to set aside" }),
+  );
+  expect(
+    setAside.getByRole("definition", {
+      name: "Self Assessment tax for the year",
+    }),
+  ).toHaveTextContent("£1,021.25");
+  expect(
+    setAside.getByRole("definition", { name: "Set aside each month" }),
+  ).toHaveTextContent("£85.10");
+});
+
+test("outside IR35: tax to set aside is unchanged by the tax-free WFH allowance — 100 days at £500/day with £25,000 dividends in 2026/27", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "100",
+    rate: "500",
+    dividends: "25000",
+    taxYear: "2026/27",
+  });
+
+  await user.click(
+    screen.getByRole("checkbox", { name: /work from home allowance/i }),
+  );
+
+  expect(
+    within(screen.getByRole("region", { name: "Tax to set aside" })).getByRole(
+      "definition",
+      { name: "Self Assessment tax for the year" },
+    ),
+  ).toHaveTextContent("£2,633.11");
+});
+
+// Two directors, dividends £25,000 each: £2,633.11 dividend tax each.
+// Director 1 also repays £959.76 on Plan 1, so sets aside £3,592.87 a year against £2,633.11.
+test("outside IR35: tax to set aside is shown per director and combined — two directors, Director 1 on Plan 1, £25,000 dividends each in 2026/27", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "200",
+    rate: "500",
+    dividends: "25000",
+    numDirectors: "2",
+    taxYear: "2026/27",
+  });
+
+  await user.click(screen.getByRole("button", { name: /^student loan$/i }));
+  await user.click(screen.getAllByRole("checkbox", { name: "Plan 1" })[0]);
+
+  const setAside = within(
+    screen.getByRole("region", { name: "Tax to set aside" }),
+  );
+  expect(
+    setAside.getByRole("definition", {
+      name: "Director 1 set aside each month",
+    }),
+  ).toHaveTextContent("£299.41");
+  expect(
+    setAside.getByRole("definition", {
+      name: "Director 2 set aside each month",
+    }),
+  ).toHaveTextContent("£219.43");
+  expect(
+    setAside.getByRole("definition", { name: "Combined set aside each month" }),
+  ).toHaveTextContent("£518.83");
+  expect(
+    setAside.getByRole("definition", {
+      name: "Combined Self Assessment tax for the year",
+    }),
+  ).toHaveTextContent("£6,225.98");
+});
+
+test("outside IR35: tax to set aside tooltip is shown when trigger is hovered", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await user.hover(
+    screen.getByRole("button", { name: "Tax to set aside information" }),
+  );
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    /not deducted from your payslip/i,
+  );
+});
