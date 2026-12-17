@@ -337,7 +337,7 @@ test("outside IR35: pension contributions reduce corporation tax — 150 days at
 });
 
 // 200 days × £500 = £100,000 gross revenue. Salary £12,564 + dividends £25,000 = £37,564 total income.
-// Plan 1 threshold £25,000, repayment 9% of (£37,564 − £25,000) = £1,130.76.
+// Plan 1 threshold £26,900, repayment 9% of (£37,564 − £26,900) = £959.76.
 test("outside IR35: student loan Plan 1 deducted from net pay — 200 days at £500/day with £25,000 dividends in 2026/27", async () => {
   const user = userEvent.setup();
   render(<Home />);
@@ -350,18 +350,18 @@ test("outside IR35: student loan Plan 1 deducted from net pay — 200 days at £
   });
 
   expect(screen.getByRole("definition", { name: /plan 1/i })).toHaveTextContent(
-    "£1,130.76",
+    "£959.76",
   );
 
   expect(
     within(screen.getByRole("region", { name: "Net pay" })).getByText(
-      "£33,800.14",
+      "£33,971.14",
     ),
   ).toBeInTheDocument();
 });
 
 // 200 days × £500 = £100,000 gross revenue. Salary £12,564 + dividends £25,000 = £37,564 total income.
-// Plan 2 threshold £27,295, repayment 9% of (£37,564 − £27,295) = £924.21.
+// Plan 2 threshold £29,385, repayment 9% of (£37,564 − £29,385) = £736.11.
 test("outside IR35: student loan Plan 2 deducted from net pay — 200 days at £500/day with £25,000 dividends in 2026/27", async () => {
   const user = userEvent.setup();
   render(<Home />);
@@ -374,12 +374,12 @@ test("outside IR35: student loan Plan 2 deducted from net pay — 200 days at £
   });
 
   expect(screen.getByRole("definition", { name: /plan 2/i })).toHaveTextContent(
-    "£924.21",
+    "£736.11",
   );
 
   expect(
     within(screen.getByRole("region", { name: "Net pay" })).getByText(
-      "£34,006.68",
+      "£34,194.79",
     ),
   ).toBeInTheDocument();
 });
@@ -689,7 +689,7 @@ test("outside IR35: 2025/26 tax year applies lower dividend rates — 100 days a
 });
 
 // 200 days × £500 = £100,000 gross revenue. Two directors, dividends £25,000 each.
-// Director 1 has Plan 1 (threshold £25,000), Director 2 has Plan 2 (threshold £27,295).
+// Director 1 has Plan 1 (threshold £26,900), Director 2 has Plan 2 (threshold £29,385).
 // Tests per-director student loan display and independent repayment calculation.
 test("outside IR35: two directors with per-director student loan plans — 200 days at £500/day with £25,000 dividends each in 2026/27", async () => {
   const user = userEvent.setup();
@@ -717,24 +717,24 @@ test("outside IR35: two directors with per-director student loan plans — 200 d
 
   expect(
     screen.getByRole("definition", { name: /director 1 \(plan 1\)/i }),
-  ).toHaveTextContent("£1,130.76");
+  ).toHaveTextContent("£959.76");
   expect(
     screen.getByRole("definition", { name: /director 2 \(plan 2\)/i }),
-  ).toHaveTextContent("£924.21");
+  ).toHaveTextContent("£736.11");
 
   expect(
     within(
       screen.getByRole("region", { name: "Director 1 net pay" }),
-    ).getByText("£33,800.14"),
+    ).getByText("£33,971.14"),
   ).toBeInTheDocument();
   expect(
     within(
       screen.getByRole("region", { name: "Director 2 net pay" }),
-    ).getByText("£34,006.68"),
+    ).getByText("£34,194.79"),
   ).toBeInTheDocument();
   expect(
     within(screen.getByRole("region", { name: "Combined net pay" })).getByText(
-      "£67,806.82",
+      "£68,165.92",
     ),
   ).toBeInTheDocument();
 });
@@ -1593,4 +1593,28 @@ test("outside IR35: 2027/28 tax year applies the £29,385 Plan 2 threshold — 2
   expect(screen.getByRole("definition", { name: /plan 2/i })).toHaveTextContent(
     "£736.11",
   );
+});
+
+// Salary £12,564, P11D £45,000 → BiK value £1,800 (4%). BiK counts towards the higher rate
+// threshold, so the most tax-efficient dividend is £50,270 − £12,564 − £1,800 = £35,906.
+test("outside IR35: Efficient button leaves room for the EV BiK below the higher rate threshold — £45,000 P11D in 2026/27", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupOutsideIR35(user, {
+    days: "400",
+    rate: "1000",
+    dividends: "0",
+    p11d: "45000",
+    taxYear: "2026/27",
+  });
+
+  const efficientBtns = screen.getAllByRole("button", { name: /^efficient$/i });
+  await user.click(efficientBtns[efficientBtns.length - 1]);
+
+  expect(
+    screen.getByRole("spinbutton", { name: /annual dividend drawdown/i }),
+  ).toHaveValue(35906);
+  expect(
+    screen.queryByRole("definition", { name: /higher rate \(35\.75%\)/i }),
+  ).toHaveTextContent("£0.00");
 });

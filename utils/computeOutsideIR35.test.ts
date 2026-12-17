@@ -145,7 +145,7 @@ describe("computeOutsideIR35", () => {
   });
 
   it("student loan plan 2 repayment included", () => {
-    // Salary £12,564 + dividends £30,000 = £42,564. Plan 2 threshold £27,295. Repayment 9% of excess.
+    // Salary £12,564 + dividends £30,000 = £42,564. Plan 2 threshold £29,385. Repayment 9% of excess.
     const result = computeOutsideIR35({
       numberOfDaysWorked: 200,
       dailyRate: p(500),
@@ -396,5 +396,62 @@ describe("computeOutsideIR35: EV BiK is employment income taxed ahead of dividen
     });
 
     expect(incomeTaxOnBik).toBeCloseTo(p(8460));
+  });
+});
+
+describe("computeOutsideIR35: max tax-efficient dividend leaves room for EV BiK", () => {
+  const maxEfficientDividend = ({
+    salariesPounds,
+    p11dPounds,
+  }: {
+    salariesPounds: number[];
+    p11dPounds: number[];
+  }) =>
+    computeOutsideIR35({
+      numberOfDaysWorked: 400,
+      dailyRate: p(1000),
+      directorSalariesPence: salariesPounds.map(p),
+      numberOfDirectors: salariesPounds.length,
+      generalExpenses: 0,
+      pensionContributions: 0,
+      dividendDrawdown: 0,
+      directorEVP11dPence: p11dPounds.map(p),
+      directorLoanPlans: salariesPounds.map(() => []),
+      taxes,
+    }).maxTaxEfficientDividendPence;
+
+  it("reduces the single director's maximum by their BiK value", () => {
+    // £50,270 − £12,564 salary − £1,800 BiK (4% of £45,000) = £35,906
+    expect(
+      maxEfficientDividend({ salariesPounds: [12564], p11dPounds: [45000] }),
+    ).toBe(p(35906));
+  });
+
+  it("uses the director with the least headroom when dividends are split equally", () => {
+    // Equal salaries, only Director 2 has a car. An equal dividend above £35,906
+    // would push Director 2 into the higher rate band.
+    expect(
+      maxEfficientDividend({
+        salariesPounds: [12564, 12564],
+        p11dPounds: [0, 45000],
+      }),
+    ).toBe(p(35906));
+  });
+
+  it("uses the lower-salaried director when their BiK leaves them the least headroom", () => {
+    // Director 1: £50,270 − £12,564 = £37,706.
+    // Director 2: £50,270 − £9,000 − £40,000 BiK (4% of £1,000,000) = £1,270.
+    expect(
+      maxEfficientDividend({
+        salariesPounds: [12564, 9000],
+        p11dPounds: [0, 1000000],
+      }),
+    ).toBe(p(1270));
+  });
+
+  it("is zero when salary plus BiK already reaches the higher rate threshold", () => {
+    expect(
+      maxEfficientDividend({ salariesPounds: [12564], p11dPounds: [2000000] }),
+    ).toBe(0);
   });
 });

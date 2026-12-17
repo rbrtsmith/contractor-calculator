@@ -26,6 +26,8 @@ const LOAN_PLAN_OPTIONS = [
 export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
   const [studentLoanPlans, setStudentLoanPlans] = useState<string[]>([]);
   const [daysMode, setDaysMode] = useState<"annual" | "weekly">("annual");
+  const [includeApprenticeshipLevy, setIncludeApprenticeshipLevy] =
+    useState(true);
 
   const [values, { handleChange }] = useForm({
     numberOfDaysWorked: "230",
@@ -61,6 +63,7 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
     expenses: convertToPence(expenses),
     pensionContributions: convertToPence(pensionContributions),
     umbrellaMargin: convertToPence(umbrellaMargin),
+    includeApprenticeshipLevy,
     taxes,
   });
 
@@ -310,6 +313,23 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
               />
             }
           />
+          <div className="mb-2 flex items-center gap-1.5">
+            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-blue-500 cursor-pointer"
+                checked={includeApprenticeshipLevy}
+                onChange={(e) =>
+                  setIncludeApprenticeshipLevy(e.currentTarget.checked)
+                }
+              />
+              Apprenticeship levy is passed on to me
+            </label>
+            <Tooltip
+              triggerLabel="Apprenticeship levy option information"
+              content="Umbrella companies normally deduct the 0.5% apprenticeship levy from your assignment income along with employer NI. Untick this if you are paid directly by an agency or client that does not pass the levy on."
+            />
+          </div>
         </ExpandableContent>
 
         <div className="mt-8">
@@ -394,17 +414,19 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
                 />
               }
             />
-            <Row
-              label="Apprenticeship levy"
-              value={`− ${currencyFormat(result.apprenticeshipLevy)}`}
-              muted
-              tooltip={
-                <Tooltip
-                  triggerLabel="Apprenticeship levy information"
-                  content="An employment cost of 0.5% of your gross PAYE salary. Like employer NI, it is normally passed on to you and deducted from your gross contract value before your salary is calculated."
-                />
-              }
-            />
+            {includeApprenticeshipLevy && (
+              <Row
+                label="Apprenticeship levy"
+                value={`− ${currencyFormat(result.apprenticeshipLevy)}`}
+                muted
+                tooltip={
+                  <Tooltip
+                    triggerLabel="Apprenticeship levy information"
+                    content="An employment cost of 0.5% of your gross PAYE salary. Umbrella companies normally pass it on to you, deducting it from your gross contract value before your salary is calculated."
+                  />
+                }
+              />
+            )}
             <Row
               label="Gross PAYE salary"
               value={currencyFormat(result.grossSalary)}
@@ -412,7 +434,7 @@ export const InsideIR35Form = ({ hidden }: { hidden: boolean }) => {
               tooltip={
                 <Tooltip
                   triggerLabel="Gross PAYE salary information"
-                  content="Your gross contract value minus allowable expenses, pension contributions, any umbrella margin, employer NI, and the apprenticeship levy. This is the deemed employment income on which income tax and employee NI are calculated."
+                  content="Your gross contract value minus allowable expenses, pension contributions, any umbrella margin, employer NI, and the apprenticeship levy if it is passed on. This is the deemed employment income on which income tax and employee NI are calculated."
                 />
               }
             />

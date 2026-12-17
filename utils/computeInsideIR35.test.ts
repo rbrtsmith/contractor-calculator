@@ -188,4 +188,34 @@ describe("computeInsideIR35", () => {
     expect(result.apprenticeshipLevy).toBeCloseTo(result.grossSalary * 0.005);
     expect(result.umbrellaMargin).toBe(0);
   });
+
+  it("without the apprenticeship levy passed on — only employer NI is deducted to reach gross salary", () => {
+    // (£25,000 + 15% × £5,000) ÷ 1.15 = £22,391.30
+    const result = computeInsideIR35({
+      numberOfDaysWorked: 100,
+      dailyRate: p(250),
+      expenses: 0,
+      pensionContributions: 0,
+      includeApprenticeshipLevy: false,
+      taxes,
+    });
+
+    expect(result.apprenticeshipLevy).toBe(0);
+    expect(result.grossSalary).toBeCloseTo(p(22391.3), 0);
+    expect(result.grossSalary + result.employerNI).toBeCloseTo(p(25000));
+  });
+
+  it("without the apprenticeship levy passed on — salary below the employer NI threshold equals the contract value", () => {
+    const result = computeInsideIR35({
+      numberOfDaysWorked: 10,
+      dailyRate: p(250),
+      expenses: 0,
+      pensionContributions: 0,
+      includeApprenticeshipLevy: false,
+      taxes,
+    });
+
+    expect(result.grossSalary).toBe(p(2500));
+    expect(result.employerNI).toBe(0);
+  });
 });

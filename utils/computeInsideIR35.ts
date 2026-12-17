@@ -12,6 +12,7 @@ export const computeInsideIR35 = ({
   expenses,
   pensionContributions,
   umbrellaMargin = 0,
+  includeApprenticeshipLevy = true,
   taxes,
 }: {
   numberOfDaysWorked: number;
@@ -19,6 +20,7 @@ export const computeInsideIR35 = ({
   expenses: number;
   pensionContributions: number;
   umbrellaMargin?: number;
+  includeApprenticeshipLevy?: boolean;
   taxes: Taxes;
 }) => {
   const {
@@ -35,26 +37,25 @@ export const computeInsideIR35 = ({
 
   const employerNIRate = EMPLOYER_NI_RATE_PERCENTAGE / 100;
   const employeeNIBasicRate = EMPLOYEE_NI_BASIC_RATE_PERCENTAGE / 100;
+  const apprenticeshipLevyRate = includeApprenticeshipLevy
+    ? APPRENTICESHIP_LEVY_RATE
+    : 0;
 
   const grossContractValue = numberOfDaysWorked * dailyRate;
   const netAfterDeductions =
     grossContractValue - expenses - pensionContributions - umbrellaMargin;
 
-  // grossSalary + employerNI + apprenticeshipLevy = netAfterDeductions
-  // employerNI = employerNIRate * (grossSalary - threshold)  [above threshold]
-  // apprenticeshipLevy = APPRENTICESHIP_LEVY_RATE * grossSalary
-  // => grossSalary = (netAfterDeductions + employerNIRate * threshold) / (1 + employerNIRate + APPRENTICESHIP_LEVY_RATE)
   const tentativeGrossSalary =
     (netAfterDeductions +
       employerNIRate * EMPLOYER_NI_SECONDARY_THRESHOLD_PENCE) /
-    (1 + employerNIRate + APPRENTICESHIP_LEVY_RATE);
+    (1 + employerNIRate + apprenticeshipLevyRate);
 
   const grossSalary =
     tentativeGrossSalary > EMPLOYER_NI_SECONDARY_THRESHOLD_PENCE
       ? tentativeGrossSalary
-      : netAfterDeductions / (1 + APPRENTICESHIP_LEVY_RATE);
+      : netAfterDeductions / (1 + apprenticeshipLevyRate);
 
-  const apprenticeshipLevy = grossSalary * APPRENTICESHIP_LEVY_RATE;
+  const apprenticeshipLevy = grossSalary * apprenticeshipLevyRate;
   const employerNI = Math.max(
     0,
     netAfterDeductions - grossSalary - apprenticeshipLevy,

@@ -710,8 +710,9 @@ export const OutsideIR35Form = ({ hidden }: { hidden: boolean }) => {
                 </p>
                 <p className="mt-1">
                   <span className="font-semibold">Efficient</span> sets the
-                  amount to the highest figure that stays within the basic rate
-                  band. <span className="font-semibold">All</span> draws the
+                  amount to the highest figure that keeps every director within
+                  the basic rate band, allowing for any company car benefit.{" "}
+                  <span className="font-semibold">All</span> draws the
                   maximum available from retained profits.
                 </p>
               </>

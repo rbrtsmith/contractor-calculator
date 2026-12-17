@@ -157,13 +157,13 @@ export const computeOutsideIR35 = ({
       taxes,
     });
 
-    const maxTaxEfficientDividendPence = Math.min(
-      Math.max(0, higherRateThreshold - salaryDrawdown),
-      maximumAllowableDividendDrawdown,
-    );
-
     const p11dPence = directorEVP11dPence[i] ?? 0;
     const bikValue = p11dPence * (EV_BIK_RATE_PERCENTAGE / 100);
+
+    const maxTaxEfficientDividendPence = Math.min(
+      Math.max(0, higherRateThreshold - salaryDrawdown - bikValue),
+      maximumAllowableDividendDrawdown,
+    );
     const incomeTaxOnBik =
       getEmploymentIncomeTax({
         employmentIncomePence: salaryDrawdown + bikValue,
@@ -287,7 +287,9 @@ export const computeOutsideIR35 = ({
     directorEffectivePersonalAllowancePence: directorResults.map(
       (d) => d.effectivePersonalAllowancePence,
     ),
-    maxTaxEfficientDividendPence: rep.maxTaxEfficientDividendPence,
+    maxTaxEfficientDividendPence: Math.min(
+      ...directorResults.map((d) => d.maxTaxEfficientDividendPence),
+    ),
     directorBiK,
     anyBiK,
     totalClass1aNI,

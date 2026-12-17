@@ -289,7 +289,7 @@ test("inside IR35: pension contributions reduce gross contract value — 180 day
   ).toBeInTheDocument();
 });
 
-// 180 days × £450 = £81,000 gross. Gross salary £70,779.22, Plan 1 threshold £25,000, repayment 9% of excess.
+// 180 days × £450 = £81,000 gross. Gross salary £70,779.22, Plan 1 threshold £26,900, repayment 9% of excess.
 test("inside IR35: student loan Plan 1 deducted from net pay — 180 days at £450/day in 2026/27", async () => {
   const user = userEvent.setup();
   render(<Home />);
@@ -300,13 +300,13 @@ test("inside IR35: student loan Plan 1 deducted from net pay — 180 days at £4
   });
 
   expect(screen.getByRole("definition", { name: /plan 1/i })).toHaveTextContent(
-    "£4,120.13",
+    "£3,949.13",
   );
 
   expect(
     within(
       screen.getByRole("region", { name: /net take-home pay/i }),
-    ).getByText("£47,489.22"),
+    ).getByText("£47,660.22"),
   ).toBeInTheDocument();
 });
 
@@ -358,7 +358,7 @@ test("inside IR35: weekly days mode — 46 weeks × 5 days at £250/day matches 
   ).toHaveTextContent("£50,432.90");
 });
 
-// 180 days × £450 = £81,000 gross. Gross salary £70,779.22, Plan 2 threshold £27,295, repayment 9% of excess.
+// 180 days × £450 = £81,000 gross. Gross salary £70,779.22, Plan 2 threshold £29,385, repayment 9% of excess.
 test("inside IR35: student loan Plan 2 deducted from net pay — 180 days at £450/day in 2026/27", async () => {
   const user = userEvent.setup();
   render(<Home />);
@@ -369,13 +369,13 @@ test("inside IR35: student loan Plan 2 deducted from net pay — 180 days at £4
   });
 
   expect(screen.getByRole("definition", { name: /plan 2/i })).toHaveTextContent(
-    "£3,913.58",
+    "£3,725.48",
   );
 
   expect(
     within(
       screen.getByRole("region", { name: /net take-home pay/i }),
-    ).getByText("£47,695.77"),
+    ).getByText("£47,883.87"),
   ).toBeInTheDocument();
 });
 
@@ -586,4 +586,29 @@ test("inside IR35: umbrella margin row is hidden when no margin is entered", asy
   expect(
     screen.queryByRole("definition", { name: /umbrella margin/i }),
   ).not.toBeInTheDocument();
+});
+
+// Contractors paid directly by an agency or client do not normally have the apprenticeship levy
+// passed on. Without it: gross salary = (£25,000 + 15% × £5,000) ÷ 1.15 = £22,391.30.
+test("inside IR35: turning off the apprenticeship levy removes it from the calculation — 100 days at £250/day in 2026/27", async () => {
+  const user = userEvent.setup();
+  render(<Home />);
+  await setupInsideIR35(user, { days: "100", rate: "250" });
+
+  await user.click(screen.getByRole("button", { name: /^umbrella company$/i }));
+  const levyCheckbox = screen.getByRole("checkbox", {
+    name: /apprenticeship levy is passed on to me/i,
+  });
+  expect(levyCheckbox).toBeChecked();
+  await user.click(levyCheckbox);
+
+  expect(
+    screen.queryByRole("definition", { name: /apprenticeship levy/i }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("definition", { name: /employer ni/i }),
+  ).toHaveTextContent("£2,608.70");
+  expect(
+    screen.getByRole("definition", { name: /gross paye salary/i }),
+  ).toHaveTextContent("£22,391.30");
 });
